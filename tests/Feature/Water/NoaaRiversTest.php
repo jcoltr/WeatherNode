@@ -300,7 +300,7 @@ class NoaaRiversTest extends TestCase
         $this->get(route('water.rivers', ['units' => 'metric']))->assertOk()->assertSee('111')->assertSee('cm gauge zero')->assertSee('m³/s');
         Cache::flush();
         $this->fakeNoaa(503);
-        $this->get(route('water.rivers'))->assertOk()->assertSee('Flood category unavailable')->assertSee('Trend unavailable');
+        $this->get(route('water.rivers', ['units' => 'metric']))->assertOk()->assertSee('Refresh failed')->assertSee('111');
     }
 
     public function test_each_card_embeds_converted_observation_and_forecast_chart_data(): void

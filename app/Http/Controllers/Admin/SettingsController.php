@@ -1068,6 +1068,7 @@ class SettingsController extends Controller
             'airquality' => ['label' => 'Air Quality', 'icon' => 'air', 'description' => 'AQI and pollutant levels'],
             'pollen' => ['label' => 'Pollen', 'icon' => 'leaf', 'description' => 'Daily pollen risk for grass, tree and weed'],
             'tide' => ['label' => 'Tides', 'icon' => 'water', 'description' => 'Next high/low tide times and water level (Rijkswaterstaat)'],
+            'rivers' => ['label' => 'River Levels', 'icon' => 'water', 'description' => 'Selected river gauges: stage or pool elevation, flow, freshness and a 12-hour sparkline'],
             'metar' => ['label' => 'METAR', 'icon' => 'plane', 'description' => 'Airport weather data'],
             'radar' => ['label' => 'Radar', 'icon' => 'radar', 'description' => 'Rain radar animation'],
             'webcam' => ['label' => 'Webcam', 'icon' => 'camera', 'description' => 'Live camera image'],
@@ -1104,6 +1105,7 @@ class SettingsController extends Controller
             'astro_events' => MenuFeatureMap::FEATURE_ASTRONOMY,
             'pollen' => MenuFeatureMap::FEATURE_AIR_POLLEN,
             'tide' => MenuFeatureMap::FEATURE_SKY_WATER,
+            'rivers' => MenuFeatureMap::FEATURE_SKY_WATER,
             'metar' => MenuFeatureMap::FEATURE_SKY_WATER,
             'alerts' => MenuFeatureMap::FEATURE_ALERTS,
             'earthquakes' => MenuFeatureMap::FEATURE_EARTHQUAKES,
@@ -1191,6 +1193,8 @@ class SettingsController extends Controller
             'widgetFeatureLabels' => $widgetFeatureLabels,
             'availableStatTiles' => $availableStatTiles,
             'enabledStatTiles' => $enabledStatTiles,
+            'riverWidgetGauges' => app(\App\Services\River\RiverDataService::class)->stations(false, 12, 48),
+            'selectedRiverGauges' => Setting::getValue('widgets.rivers.gauges', []),
         ]);
     }
 
@@ -1199,6 +1203,14 @@ class SettingsController extends Controller
      */
     public function updateWidgets(Request $request)
     {
+        if ($request->boolean('river_gauges_submitted')) {
+            $allowedRiverGauges = array_keys(app(\App\Services\River\RiverDataService::class)->stations(false, 12, 48));
+            $request->validate([
+                'river_gauges' => ['sometimes', 'array', 'max:8'],
+                'river_gauges.*' => ['string', \Illuminate\Validation\Rule::in($allowedRiverGauges)],
+            ]);
+            Setting::setValue('widgets.rivers.gauges', array_values(array_unique($request->input('river_gauges', []))), 'json', 'widgets');
+        }
         $enabledWidgets = $request->input('enabled_widgets', []);
         $gridCols = (int) $request->input('grid_cols', 3);
         
@@ -2783,8 +2795,8 @@ class SettingsController extends Controller
                 'name' => 'River Levels',
                 'command' => 'weather:poll-external --source=rivers',
                 'schedule' => 'Every 15 minutes',
-                'description' => 'Fetch real-time inland river gauge readings for configured Rijkswaterstaat stations.',
-                'enabled' => (bool) Setting::getValue('rivers.enabled', false),
+                'description' => 'Fetch and archive observations for all enabled river providers; report per-gauge failures.',
+                'enabled' => collect(\App\Services\River\RiverProviderRegistry::active())->keys()->contains(fn ($provider) => (bool) \App\Services\River\RiverProviderRegistry::getSetting($provider, 'enabled', false)),
                 'log' => storage_path('logs/poll-rivers.log'),
                 'settings_group' => 'rivers',
                 'last_run' => $this->getLastRunTimestamp('poll_timestamp_rivers', storage_path('logs/poll-rivers.log')),
@@ -3326,6 +3338,7 @@ class SettingsController extends Controller
             Setting::setValue("rivers.{$providerId}.custom_stations", json_encode($custom), 'string', 'rivers');
             Cache::forget(\App\Services\River\RiverProviderRegistry::cacheKey($providerId));
         }
+        app(\App\Services\Dashboard\DashboardPayloadService::class)->forgetDashboardPayloadCaches();
     }
 
     /**
@@ -3917,6 +3930,7 @@ class SettingsController extends Controller
             'lightning' => ['label' => 'Lightning', 'description' => 'Lightning strike count and distance', 'icon' => 'zap', 'category' => 'sensor'],
             'water_temp' => ['label' => 'Water Temperature', 'description' => 'Water temperature sensor', 'icon' => 'waves', 'category' => 'sensor'],
             'extra_sensors' => ['label' => 'Extra Sensors', 'description' => 'Additional temperature and humidity sensors', 'icon' => 'thermometer', 'category' => 'sensor'],
+            'rivers' => ['label' => 'River Levels & Flow', 'description' => 'Archived stage, pool elevation and available flow for the month selected on History', 'icon' => 'waves', 'category' => 'external'],
         ];
 
         $defaultCharts = array_keys($availableCharts);
@@ -3925,11 +3939,23 @@ class SettingsController extends Controller
             $enabledCharts = $defaultCharts;
         }
 
-        return view('admin.settings.charts', compact('availableCharts', 'enabledCharts', 'defaultCharts'));
+        $riverChartGauges = app(\App\Services\River\RiverDataService::class)->stations(false, 0, 6);
+        $selectedRiverChartGauges = Setting::getValue('charts.river_gauges', []);
+        $selectedRiverChartGauges = is_array($selectedRiverChartGauges) ? $selectedRiverChartGauges : (json_decode($selectedRiverChartGauges, true) ?? []);
+
+        return view('admin.settings.charts', compact('availableCharts', 'enabledCharts', 'defaultCharts', 'riverChartGauges', 'selectedRiverChartGauges'));
     }
 
     public function updateCharts(Request $request)
     {
+        if ($request->boolean('river_chart_gauges_submitted')) {
+            $allowed = array_keys(app(\App\Services\River\RiverDataService::class)->stations(false, 0, 6));
+            $request->validate([
+                'river_gauges' => ['sometimes', 'array'],
+                'river_gauges.*' => ['string', \Illuminate\Validation\Rule::in($allowed)],
+            ]);
+            Setting::setValue('charts.river_gauges', array_values(array_unique($request->input('river_gauges', []))), 'json', 'display');
+        }
         $enabled = $request->input('enabled_charts', []);
         if (!is_array($enabled)) {
             $enabled = [];

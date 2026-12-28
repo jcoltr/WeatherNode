@@ -1,0 +1,13 @@
+# Draft contribution: NOAA NWPS river gauges and persistent river history
+
+NOAA NWPS support lets US installations display configurable river gauges alongside existing river providers. The integration handles stage, pool elevation, flow, missing values, per-gauge flood thresholds, and optional official forecasts without requiring an API key. CPHT1, HURG1, BRDG1 and OCCT1 have been exercised against live data.
+
+River observations are archived by provider, gauge and observation time. Repeated polling applies corrections without duplicate samples, preserves measurement references, and never stores forecasts as observations. The Rivers page provides history/export, independent forecast-horizon controls and five-minute display refreshes. The main History page includes monthly river charts, with a chart toggle and independent gauge selection in Admin Chart Settings. An optional dashboard widget reads compact cached/persisted summaries. Admin settings expose gauge selection and per-gauge polling/archive health.
+
+The change adds two database tables through an additive migration. Existing river settings remain supported, NOAA and the dashboard widget are opt-in, and no new package dependencies are introduced. Data remains in the existing application database/storage volumes across container replacements.
+
+Validation includes provider fixtures, archive correction/cache-loss/reference/date-range/export cases, dashboard selection and feature gates, chart/units/timezone/forecast tests, and the existing PHP and JavaScript suites. `docs/river-docker-validation.md` and the isolated Compose profile provide container/scheduler/persistence checks; container execution still requires validation on a Docker host.
+
+Local validation: 1,108 PHP tests passed, one was skipped, and seven existing deployment tests failed because this Windows host denies symlink creation. The focused water/archive/chart/profile tests pass (114 tests); all 48 JavaScript tests and the frontend build pass. Live HTTP checks confirm that the main History response includes all four configured river charts. The isolated Compose profile was parsed and checked for matching images, shared test-only storage and loopback binding. The production-image smoke script's safety guard was also checked. Docker execution and visual browser checks remain outstanding.
+
+Before submission, attach Docker-host validation results. Use the project's Data Source Suggestion issue template to align scope with the maintainers, then submit the feature branch against the default branch. Official release creation remains with the maintainers.

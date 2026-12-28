@@ -66,3 +66,28 @@ test('times use the station timezone, including the tooltip timezone label', () 
     assert.match(tooltip, /EST/);
     assert.doesNotThrow(() => riverChartOptions(payload(), { timeZone: 'invalid/zone' }).tooltip.x.formatter(now));
 });
+
+test('forecast horizon can be shortened, hidden, or expanded independently of history', () => {
+    const raw = payload();
+    raw.series[2].data.push({ x: now + 24 * 3600_000, y: 8 });
+    const short = riverChartOptions(raw, { hours: 6, forecastHours: 6 });
+    assert.equal(short.series.find(item => item.name === 'Forecast level').data.length, 1);
+    assert.equal(short.xaxis.min, now - 6 * 3600_000);
+    assert.equal(short.xaxis.max, now + 3600_000);
+    const hidden = riverChartOptions(raw, { forecastHours: 0 });
+    assert.ok(hidden.series.every(item => !item.name.startsWith('Forecast')));
+    assert.equal(hidden.xaxis.max, now);
+    assert.equal(riverChartOptions(raw, { forecastHours: 'all' }).xaxis.max, now + 24 * 3600_000);
+});
+
+test('historical date ranges plot older archives and omit the current-time marker', () => {
+    const raw = payload();
+    raw.rangeStartMs = now - 200 * 86400_000;
+    raw.rangeEndMs = now - 199 * 86400_000;
+    raw.series = [{ name: 'Observed level', kind: 'level', forecast: false, data: [{ x: raw.rangeStartMs + 1000, y: 3 }] }];
+    const options = riverChartOptions(raw);
+    assert.equal(options.xaxis.min, raw.rangeStartMs);
+    assert.equal(options.xaxis.max, raw.rangeEndMs);
+    assert.deepEqual(options.annotations.xaxis, []);
+    assert.equal(options.series[0].data.length, 1);
+});

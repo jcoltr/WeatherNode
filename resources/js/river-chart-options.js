@@ -1,11 +1,13 @@
 // Pure chart preparation, shared by the page module and the existing Node tests.
-export function riverChartOptions(raw, { hours = 12, timeZone = 'UTC', locale = 'en-US', dark = true } = {}) {
+export function riverChartOptions(raw, { hours = 12, forecastHours = 12, timeZone = 'UTC', locale = 'en-US', dark = true } = {}) {
     const now = Number(raw.nowMs);
-    const start = now - hours * 3_600_000;
+    const start = raw.rangeStartMs ?? now - hours * 3_600_000;
+    const end = raw.rangeEndMs ?? Infinity;
+    const forecastEnd = forecastHours === 'all' ? Infinity : now + Number(forecastHours) * 3_600_000;
     const series = (raw.series || []).map(item => ({
         ...item,
-        data: item.data.filter(point => Number.isFinite(point.x) && point.x >= start
-            && (item.forecast ? point.x > now : point.x <= now)),
+        data: item.data.filter(point => Number.isFinite(point.x) && point.x >= start && point.x <= end
+            && (item.forecast ? point.x > now && point.x <= forecastEnd : point.x <= now)),
     })).filter(item => item.data.some(point => Number.isFinite(point.y)));
     if (!series.length) return null;
 
@@ -35,7 +37,7 @@ export function riverChartOptions(raw, { hours = 12, timeZone = 'UTC', locale = 
         grid: { borderColor: '#1f2937', strokeDashArray: 3 },
         xaxis: {
             type: 'datetime', min: start,
-            max: Math.max(now, ...series.flatMap(item => item.data.map(point => point.x))),
+            max: raw.rangeEndMs ?? Math.max(now, ...series.flatMap(item => item.data.map(point => point.x))),
             tickAmount: 3,
             labels: { style: { colors: '#cbd5e1', fontSize: '10px' }, formatter: (value, timestamp) => tick.format(new Date(timestamp ?? Number(value))) },
             axisBorder: { show: false }, axisTicks: { show: false },
@@ -56,7 +58,7 @@ export function riverChartOptions(raw, { hours = 12, timeZone = 'UTC', locale = 
             y: { formatter: (value, { seriesIndex }) => series[seriesIndex].kind === 'level'
                 ? `${level(value)} ${raw.levelUnit} ${raw.datum}` : `${flow(value)} ${raw.flowUnit}` },
         },
-        annotations: { xaxis: [{ x: now, borderColor: '#94a3b8', strokeDashArray: 4, label: { text: raw.labels.now, style: { background: '#334155', color: '#ffffff', fontSize: '10px' } } }] },
+        annotations: { xaxis: now >= start && now <= end ? [{ x: now, borderColor: '#94a3b8', strokeDashArray: 4, label: { text: raw.labels.now, style: { background: '#334155', color: '#ffffff', fontSize: '10px' } } }] : [] },
         theme: { mode: dark ? 'dark' : 'light' },
     };
 }

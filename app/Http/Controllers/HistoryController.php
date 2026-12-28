@@ -18,8 +18,9 @@ class HistoryController extends Controller
      */
     public function index(Request $request)
     {
-        $year = $request->input('year', now()->year);
-        $month = $request->input('month', now()->month);
+        $request->validate(['year' => ['sometimes', 'integer', 'between:1,9999'], 'month' => ['sometimes', 'integer', 'between:1,12']]);
+        $year = (int) $request->input('year', now()->year);
+        $month = (int) $request->input('month', now()->month);
 
         $summaries = DailySummary::forMonth($year, $month)
             ->orderBy('date')
@@ -128,10 +129,21 @@ class HistoryController extends Controller
             'series' => $chartSeries,
         ];
 
-        $allChartKeys = ['temperature', 'wind', 'solar_uv', 'precipitation', 'humidity', 'soil', 'leaf_wetness', 'air_quality', 'co2', 'lightning', 'water_temp', 'extra_sensors'];
+        $allChartKeys = ['temperature', 'wind', 'solar_uv', 'precipitation', 'humidity', 'soil', 'leaf_wetness', 'air_quality', 'co2', 'lightning', 'water_temp', 'extra_sensors', 'rivers'];
         $chartSettings = Setting::getValue('charts.day_visible', $allChartKeys);
         if (!is_array($chartSettings)) {
             $chartSettings = $allChartKeys;
+        }
+
+        $riverHistoryPanels = [];
+        $riverHistoryEnabled = in_array('rivers', $chartSettings, true)
+            && \App\Support\MenuFeatureMap::enabled('sky_water') && \App\Support\WaterSections::isEnabled('rivers');
+        if ($riverHistoryEnabled) {
+            $riverHistory = app(\App\Services\River\RiverHistoryPanels::class);
+            $imperial = (view()->shared('activeUnits') ?? Setting::defaultUnit()) === 'imperial';
+            $riverHistoryPanels = $riverHistory->month($year, $month, $imperial);
+            $availableYears = array_values(array_unique(array_merge($availableYears, $riverHistory->availableYears())));
+            rsort($availableYears, SORT_NUMERIC);
         }
 
         return view('weather.history', compact(
@@ -141,7 +153,9 @@ class HistoryController extends Controller
             'availableYears',
             'monthlyStats',
             'historyChart',
-            'chartSettings'
+            'chartSettings',
+            'riverHistoryPanels',
+            'riverHistoryEnabled'
         ));
     }
 

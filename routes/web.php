@@ -395,6 +395,9 @@ $publicRoutes = function () {
     Route::get('/water/waves',  [WaterController::class, 'waves'])->middleware('feature.menu:sky_water')->name('water.waves');
     Route::get('/water/temp',   [WaterController::class, 'temperature'])->middleware('feature.menu:sky_water')->name('water.temp');
     Route::get('/water/rivers', [WaterController::class, 'rivers'])->middleware('feature.menu:sky_water')->name('water.rivers');
+    Route::get('/water/rivers/panels', [\App\Http\Controllers\RiverController::class, 'panels'])->middleware('feature.menu:sky_water')->name('water.rivers.panels');
+    Route::get('/water/rivers/history', [\App\Http\Controllers\RiverController::class, 'history'])->middleware('feature.menu:sky_water')->name('water.rivers.history');
+    Route::get('/water/rivers/export', [\App\Http\Controllers\RiverController::class, 'export'])->middleware('feature.menu:sky_water')->name('water.rivers.export');
 
     // Earthquakes Page
     Route::get('/earthquakes', [\App\Http\Controllers\Api\WeatherController::class, 'earthquakesPage'])->middleware('feature.menu:earthquakes')->name('earthquakes');

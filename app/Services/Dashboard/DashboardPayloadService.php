@@ -596,6 +596,8 @@ class DashboardPayloadService
             'pollen' => $pollenData,
             'tide' => $tideWidget,
             'water_waves' => $waterWaves,
+            'rivers' => in_array('rivers', $enabledWidgets, true) && \App\Support\MenuFeatureMap::enabled('sky_water')
+                ? app(\App\Services\River\RiverDataService::class)->widget() : [],
             'metar' => $metarData,
             'earthquakes' => $earthquakes,
             'alerts' => $alerts,

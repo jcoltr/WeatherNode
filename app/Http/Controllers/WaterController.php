@@ -43,73 +43,7 @@ class WaterController extends Controller
     /** Load merged river data from all enabled providers; live-fetch on cache miss. */
     private function loadRiverData(): ?array
     {
-        $merged = [];
-
-        foreach (RiverProviderRegistry::active() as $providerId => $providerMeta) {
-            $enabled = (bool) RiverProviderRegistry::getSetting($providerId, 'enabled', false);
-            if (!$enabled) {
-                continue;
-            }
-
-            $cacheKey    = RiverProviderRegistry::cacheKey($providerId);
-            $providerData = Cache::get($cacheKey);
-
-            if (!$providerData) {
-                try {
-                    $stationsRaw = RiverProviderRegistry::getSetting(
-                        $providerId, 'stations', \App\Services\River\RiverProviderRegistry::defaultStations($providerId)
-                    );
-                    $selected = is_string($stationsRaw)
-                        ? (json_decode($stationsRaw, true) ?? \App\Services\River\RiverProviderRegistry::defaultStations($providerId))
-                        : ($stationsRaw ?? \App\Services\River\RiverProviderRegistry::defaultStations($providerId));
-                    $selected = array_values(array_filter(
-                        (array) $selected,
-                        fn ($v) => is_string($v) && !is_numeric($v) && $v !== ''
-                    ));
-                    if (empty($selected)) {
-                        $selected = \App\Services\River\RiverProviderRegistry::defaultStations($providerId);
-                    }
-
-                    $catalogMeta = [];
-                    if (isset($providerMeta['catalog_service'])) {
-                        $catalogMeta = app($providerMeta['catalog_service'])->getRiverStations();
-                    }
-
-                    $customRaw   = RiverProviderRegistry::getSetting($providerId, 'custom_stations', '[]');
-                    $customList  = is_string($customRaw) ? (json_decode($customRaw, true) ?? []) : [];
-                    $customMeta  = [];
-                    $customCodes = [];
-                    foreach ($customList as $entry) {
-                        $code = $entry['code'] ?? null;
-                        if (!$code) {
-                            continue;
-                        }
-                        $customMeta[$code] = ['name' => $entry['name'] ?? $code, 'river' => $entry['river'] ?? '—'];
-                        $customCodes[]     = $code;
-                    }
-
-                    $allCodes      = array_unique(array_merge($selected, $customCodes));
-                    $extraMeta     = array_merge($catalogMeta, $customMeta);
-                    $service       = app($providerMeta['service']);
-                    $providerData  = $service->fetch($allCodes, $extraMeta);
-
-                    if (!empty($providerData)) {
-                        Cache::put($cacheKey, $providerData, now()->addMinutes(30));
-                    } else {
-                        $providerData = null;
-                    }
-                } catch (\Exception $e) {
-                    Log::warning("WaterController river fetch failed [{$providerId}]", ['error' => $e->getMessage()]);
-                    $providerData = null;
-                }
-            }
-
-            if (!empty($providerData)) {
-                $merged = array_merge($merged, $providerData);
-            }
-        }
-
-        return empty($merged) ? null : $merged;
+        return app(\App\Services\River\RiverDataService::class)->stations(true) ?: null;
     }
 
     /**

@@ -7,7 +7,7 @@ use Carbon\Carbon;
 /** Convert provider time series for display without changing their datum. */
 class RiverChartData
 {
-    public function make(array $station, bool $imperial, ?int $nowMs = null): array
+    public function make(array $station, bool $imperial, ?int $nowMs = null, ?int $fromMs = null, ?int $toMs = null): array
     {
         $nowMs ??= now()->getTimestampMs();
         $series = [];
@@ -15,7 +15,7 @@ class RiverChartData
             $points = [];
             foreach ($station[$field] ?? [] as $point) {
                 $timestamp = $this->timestamp($point);
-                if ($timestamp === null || ($forecast ? $timestamp <= $nowMs : ($timestamp > $nowMs || $timestamp < $nowMs - 30 * 86_400_000))) {
+                if ($timestamp === null || ($forecast ? $timestamp <= $nowMs : ($timestamp > ($toMs ?? $nowMs) || $timestamp < ($fromMs ?? $nowMs - 30 * 86_400_000)))) {
                     continue;
                 }
                 $points[$timestamp] = $point;
@@ -62,6 +62,8 @@ class RiverChartData
         return [
             'series' => $series,
             'nowMs' => $nowMs,
+            'rangeStartMs' => $fromMs,
+            'rangeEndMs' => $toMs,
             'levelUnit' => $imperial ? 'ft' : 'cm',
             'flowUnit' => $imperial ? 'cfs' : 'm³/s',
             'levelDecimals' => $imperial ? 2 : 0,

@@ -17,6 +17,7 @@
     $ssrAirQuality = is_array($ssrDashboard['air_quality'] ?? null) ? $ssrDashboard['air_quality'] : [];
     $ssrPollen = is_array($ssrDashboard['pollen'] ?? null) ? $ssrDashboard['pollen'] : [];
     $ssrTide = is_array($ssrDashboard['tide'] ?? null) ? $ssrDashboard['tide'] : [];
+    $ssrRivers = is_array($ssrDashboard['rivers'] ?? null) ? $ssrDashboard['rivers'] : [];
     $ssrLuftdaten = is_array($ssrDashboard['luftdaten'] ?? null) ? $ssrDashboard['luftdaten'] : [];
     $ssrAurora = is_array($ssrDashboard['aurora'] ?? null) ? $ssrDashboard['aurora'] : [];
     $ssrSun = is_array($ssrDashboard['sun'] ?? null) ? $ssrDashboard['sun'] : [];
@@ -130,6 +131,7 @@
         'airquality' => $ssrWidgetEnabled('airquality'),
         'pollen' => $ssrWidgetEnabled('pollen'),
         'tide' => $ssrWidgetEnabled('tide'),
+        'rivers' => $ssrWidgetEnabled('rivers') && \App\Support\MenuFeatureMap::enabled('sky_water'),
         'metar' => $ssrWidgetEnabled('metar'),
         'earthquakes' => $ssrWidgetEnabled('earthquakes'),
         'alerts' => $ssrWidgetEnabled('alerts'),
@@ -279,6 +281,9 @@
                 $tideLines[] = __('Water temperature') . ': ' . ((string) ($ssrWaterWaves['sst_c'] ?? '--')) . '°C';
             }
             $ssrHybridCards[] = ['id' => 'tide', 'title' => __('Tide'), 'lines' => $tideLines ?: [__('No tide data')]];
+        }
+        if ($ssrWidgetFlags['rivers']) {
+            $ssrHybridCards[] = ['id' => 'rivers', 'title' => __('River Levels'), 'lines' => array_map(fn ($gauge) => $gauge['name'] . ': ' . (($gauge['level_cm'] ?? null) === null ? '--' : number_format($gauge['level_cm'] * (($activeUnits ?? 'metric') === 'imperial' ? 1 / 30.48 : 1), ($activeUnits ?? 'metric') === 'imperial' ? 2 : 0)) . (($activeUnits ?? 'metric') === 'imperial' ? ' ft' : ' cm'), $ssrRivers) ?: [__('No river data yet')]];
         }
         if ($ssrWidgetFlags['metar']) {
             $metarFirst = is_array($ssrMetar[0] ?? null) ? $ssrMetar[0] : (is_array($ssrMetar) ? $ssrMetar : []);
@@ -438,7 +443,7 @@
     $ssrFallbackDefaults = [
         'sortable-left-column' => ['current', 'wind', 'pressure', 'rain'],
         'sortable-middle-column' => ['forecast', 'hourly'],
-        'sortable-right-column' => ['sun_moon', 'uv_solar', 'airquality', 'pollen', 'tide', 'lightning', 'indoor', 'extra_temps', 'soil', 'more_sensors', 'pm25', 'co2', 'battery', 'aurora', 'astro_events'],
+        'sortable-right-column' => ['sun_moon', 'uv_solar', 'airquality', 'pollen', 'rivers', 'tide', 'lightning', 'indoor', 'extra_temps', 'soil', 'more_sensors', 'pm25', 'co2', 'battery', 'aurora', 'astro_events'],
         'sortable-media-row' => ['webcam', 'radar'],
         'sortable-widgets' => ['metar', 'earthquakes', 'alerts', 'ads'],
     ];
@@ -1020,7 +1025,10 @@
                     'All good',
                 ];
 
-        $dashboardI18nKeys = array_merge($dashboardI18nKeys, \App\Support\BatteryStatus::translatable());
+        $dashboardI18nKeys = array_merge($dashboardI18nKeys, \App\Support\BatteryStatus::translatable(), [
+            'Refresh failed', 'Stale observation', 'Major flooding', 'Moderate flooding', 'Minor flooding',
+            'Action level', 'Below action level', 'Below flood stage', 'Flood category unavailable',
+        ]);
         $dashboardI18n = [];
         foreach ($dashboardI18nKeys as $dashboardI18nKey) {
             $dashboardI18n[$dashboardI18nKey] = __($dashboardI18nKey);
@@ -3621,6 +3629,39 @@
 	            </template>
 
                 <!-- Water Widget (Tides + Wave + Sea temp — only shows when at least one has data) -->
+                @if($skyWaterFeatureEnabled)
+                    <template x-if="isWidgetEnabled('rivers')">
+                        <div id="rivers" data-widget="rivers" class="relative sortable-widget bg-weather-card rounded-2xl p-5 border border-ui-line/10">
+                            <div class="drag-handle absolute top-2 right-2 p-2 cursor-grab hover:bg-ui-overlay/10 rounded-lg" @click.prevent.stop aria-label="{{ __('Reorder widget') }}">⠿</div>
+                            <h3 class="font-semibold mb-4">🏞 {{ __('River Levels') }}</h3>
+                            <p x-show="!riverData.length" class="text-sm text-ui-muted">{{ __('No river data yet. Configure gauges in River Settings.') }}</p>
+                            <div class="space-y-4">
+                                <template x-for="gauge in riverData" :key="gauge.id">
+                                    <a href="{{ route('water.rivers') }}" @click="editMode && $event.preventDefault()" class="block border-b border-ui-line/10 pb-3 last:border-0">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-medium" x-text="gauge.name"></div>
+                                                <div class="text-xs text-ui-subtle" x-show="gauge.level_kind === 'pool'">{{ __('Pool elevation') }}</div>
+                                                <div class="text-lg font-bold" x-text="formatRiverValue(gauge)"></div>
+                                            </div>
+                                            <svg viewBox="0 0 120 28" class="w-24 h-8 shrink-0 text-data-cyan-400" role="img" aria-label="{{ __('12-hour level history') }}">
+                                                <path :d="riverSparkline(gauge.sparkline)" fill="none" stroke="currentColor" stroke-width="2"></path>
+                                            </svg>
+                                        </div>
+                                        <div class="text-xs text-ui-muted" x-text="gauge.datum"></div>
+                                        <div class="flex justify-between gap-2 text-xs mt-1">
+                                            <span x-text="formatRiverValue(gauge, 'flow')"></span>
+                                            <span x-text="gauge.trend === 'rising' ? '↑ {{ __('Rising') }}' : gauge.trend === 'falling' ? '↓ {{ __('Falling') }}' : gauge.trend === 'steady' ? '→ {{ __('Steady') }}' : '—'"></span>
+                                        </div>
+                                        <div class="text-xs mt-1" :class="gauge.stale || gauge.fetch_failed || ['minor','moderate','major','action'].includes(gauge.flood_category) ? 'text-data-orange-400' : 'text-ui-muted'" x-text="riverStatusLabel(gauge)"></div>
+                                        <div class="text-xs text-ui-subtle mt-1" x-text="riverObservationTime(gauge)"></div>
+                                    </a>
+                                </template>
+                            </div>
+                            <a href="{{ route('water.rivers.history', ['units' => ($activeUnits ?? 'metric') === 'imperial' ? 'imperial' : 'metric']) }}" class="block text-xs text-data-blue-400 mt-3">{{ __('History / export') }} →</a>
+                        </div>
+                    </template>
+                @endif
                 <template x-if="isWidgetEnabled('tide') && (tideData || waterWaves)">
                     @if($skyWaterFeatureEnabled)
                         <a href="{{ route('water') }}"

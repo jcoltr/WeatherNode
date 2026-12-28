@@ -1,3 +1,5 @@
+import { formatRiverValue, riverSparkline } from '../river-widget';
+
 const cfg = window.__METEO_DASHBOARD_CONFIG__ || {};
 const t = (key) => cfg.i18n?.[key] ?? key;
 const locale = window.Meteo?.jsLocale || 'en-US';
@@ -78,6 +80,7 @@ function weatherDashboard() {
                 luftdatenNoise: null,
                 pollenData: null,
                 tideData: null,
+                riverData: [],
                 waterWaves: null,
                 metar: null,
                 earthquakes: [],
@@ -784,6 +787,17 @@ function weatherDashboard() {
                     const temp = this.units === 'imperial' ? (value * 9 / 5 + 32) : value;
                     const useDecimals = decimals === null ? this.temperatureDecimals() : this.normalizeDecimals(decimals, this.temperatureDecimals());
                     return temp.toFixed(useDecimals);
+                },
+                formatRiverValue(gauge, kind = 'level') { return formatRiverValue(gauge, this.units, kind, locale); },
+                riverSparkline(points) { return riverSparkline(points || []); },
+                riverStatusLabel(gauge) {
+                    if (gauge.fetch_failed) return t('Refresh failed');
+                    if (gauge.stale) return t('Stale observation');
+                    return t(({ major: 'Major flooding', moderate: 'Moderate flooding', minor: 'Minor flooding', action: 'Action level', below_action: 'Below action level', no_flooding: 'Below flood stage' })[gauge.flood_category] || 'Flood category unavailable');
+                },
+                riverObservationTime(gauge) {
+                    if (!gauge.updated_at) return '—';
+                    return new Date(gauge.updated_at).toLocaleString(locale, { timeZone: window.Meteo?.stationTimezone || 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
                 },
                 formatTemp(value, decimals = null) {
                     const formatted = this.formatTempValue(value, decimals);
@@ -3794,7 +3808,7 @@ function weatherDashboard() {
                     const initial = options?.initial === true;
 
                     // Layout/config can change independently from weather readings.
-                    if (data.enabled_widgets && Array.isArray(data.enabled_widgets) && data.enabled_widgets.length > 0) {
+                    if (Array.isArray(data.enabled_widgets)) {
                         if (JSON.stringify(data.enabled_widgets) !== JSON.stringify(this.enabledWidgets)) {
                             this.enabledWidgets = data.enabled_widgets;
                         }
@@ -3848,6 +3862,7 @@ function weatherDashboard() {
                         if (data.luftdaten_noise) this.luftdatenNoise = data.luftdaten_noise;
                         if (data.pollen) this.pollenData = data.pollen;
                         if (data.tide) this.tideData = data.tide;
+                        this.riverData = Array.isArray(data.rivers) ? data.rivers : [];
                         if (data.water_waves) this.waterWaves = data.water_waves;
                         this.metar = data.metar;
                         this.earthquakes = data.earthquakes || [];

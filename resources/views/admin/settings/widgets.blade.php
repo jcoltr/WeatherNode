@@ -564,6 +564,17 @@
                 </div>
 
                 <!-- Temperature Chart Options (Hourly widget) -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700" x-show="isEnabled('rivers')">
+                    <h3 class="font-semibold text-gray-900 dark:text-white mb-2">{{ __('River Levels widget') }}</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">{{ __('Select up to eight gauges, or leave empty to show up to eight configured gauges. Configure providers in River Settings.') }}</p>
+                    <input type="hidden" name="river_gauges_submitted" value="1">
+                    <select name="river_gauges[]" multiple class="w-full rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600">
+                        @foreach($riverWidgetGauges as $id => $station)
+                            <option value="{{ $id }}" @selected(in_array($id, is_array($selectedRiverGauges) ? $selectedRiverGauges : (json_decode($selectedRiverGauges, true) ?? [])))>{{ $station['name'] }} ({{ $id }})</option>
+                        @endforeach
+                    </select>
+                    <a href="{{ route('admin.settings.group', 'rivers') }}" class="inline-block mt-2 text-sm text-blue-500 underline">{{ __('River Settings') }}</a>
+                </div>
                 <div class="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700" x-show="isEnabled('hourly')">
                     <h3 class="font-semibold text-gray-900 dark:text-white mb-2">{{ __('Temperature chart options') }}</h3>
                     <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">{{ __('Optional enhancements for the 24h temperature chart') }}</p>

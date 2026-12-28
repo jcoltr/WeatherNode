@@ -462,6 +462,30 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
     </form>
 
     {{-- About / info box --}}
+    @php $riverHealth = app(\App\Services\River\RiverDataService::class)->health(); @endphp
+    <section class="bg-gray-800/30 rounded-2xl p-5 border border-white/5">
+        <h2 class="font-semibold text-gray-200 mb-3">{{ __('Gauge polling and archive status') }}</h2>
+        <p class="text-xs text-gray-400 mb-3">{{ __('Attempt and success times describe provider requests. Observation time describes the source reading; a successful poll can still return an old observation.') }}</p>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="text-gray-400"><tr><th class="p-2">{{ __('Gauge') }}</th><th class="p-2">{{ __('Observation') }}</th><th class="p-2">{{ __('Last attempt') }}</th><th class="p-2">{{ __('Last success') }}</th><th class="p-2">{{ __('Stored readings') }}</th><th class="p-2">{{ __('Status') }}</th></tr></thead>
+                <tbody class="text-gray-200">
+                    @forelse($riverHealth as $gauge)
+                        <tr class="border-t border-white/5">
+                            <td class="p-2">{{ $gauge['name'] }}<br><span class="text-xs text-gray-500">{{ $gauge['id'] }}</span></td>
+                            @foreach(['observed_at', 'attempted_at', 'succeeded_at'] as $field)
+                                <td class="p-2">{{ $gauge[$field] ? \Carbon\Carbon::parse($gauge[$field])->timezone(\App\Models\Setting::timezone())->format('M j H:i T') : '—' }}</td>
+                            @endforeach
+                            <td class="p-2">{{ number_format($gauge['observations']) }}</td>
+                            <td class="p-2">{{ $gauge['error'] ? __($gauge['error']) : ($gauge['stale'] ? __('Stale observation') : __('OK')) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="p-2 text-gray-500">{{ __('No gauges have been polled yet.') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
     <div class="bg-blue-900/20 border border-blue-800/30 rounded-2xl p-5 text-sm text-blue-200">
         <div class="flex items-start gap-3">
             <svg class="w-5 h-5 text-blue-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

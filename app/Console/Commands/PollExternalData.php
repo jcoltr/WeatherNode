@@ -1434,74 +1434,33 @@ class PollExternalData extends Command
     private function pollRivers(): bool
     {
         $this->line('🏞 Polling River Levels...');
-
         $anySuccess = false;
-
+        $anyFailure = false;
         foreach (\App\Services\River\RiverProviderRegistry::active() as $providerId => $providerMeta) {
-            $enabled = (bool) \App\Services\River\RiverProviderRegistry::getSetting($providerId, 'enabled', false);
-            if (!$enabled) {
+            if (!\App\Services\River\RiverProviderRegistry::getSetting($providerId, 'enabled', false)) {
                 continue;
             }
-
-            $this->line("   Provider: {$providerMeta['name']} [{$providerMeta['short']}]");
-
             try {
-                // Selected stations
-                $stationsRaw = \App\Services\River\RiverProviderRegistry::getSetting(
-                    $providerId, 'stations', \App\Services\River\RiverProviderRegistry::defaultStations($providerId)
-                );
-                $stations = is_string($stationsRaw)
-                    ? (json_decode($stationsRaw, true) ?? \App\Services\River\RiverProviderRegistry::defaultStations($providerId))
-                    : ($stationsRaw ?? \App\Services\River\RiverProviderRegistry::defaultStations($providerId));
-                $stations = array_values(array_filter(
-                    (array) $stations, fn ($v) => is_string($v) && !is_numeric($v) && $v !== ''
-                ));
-                if (empty($stations)) {
-                    $stations = \App\Services\River\RiverProviderRegistry::defaultStations($providerId);
+                $result = app(\App\Services\River\RiverDataService::class)->pollProvider($providerId, $this->cacheTTLs['rivers']);
+                if ($result['health'] === []) {
+                    $this->warn("   No gauges selected for {$providerId}");
                 }
-
-                // Catalog metadata
-                $catalogMeta = [];
-                if (isset($providerMeta['catalog_service'])) {
-                    $catalogMeta = app($providerMeta['catalog_service'])->getRiverStations();
-                }
-
-                // Custom stations
-                $customRaw  = \App\Services\River\RiverProviderRegistry::getSetting($providerId, 'custom_stations', '[]');
-                $customList = is_string($customRaw) ? (json_decode($customRaw, true) ?? []) : [];
-                $customMeta = [];
-                $customCodes = [];
-                foreach ($customList as $entry) {
-                    $code = $entry['code'] ?? null;
-                    if (!$code) {
-                        continue;
+                foreach ($result['health'] as $code => $success) {
+                    if ($success) {
+                        $this->line("   ✓ {$providerId}:{$code} observations archived and cache refreshed");
+                        $anySuccess = true;
+                    } else {
+                        $this->warn("   Failed {$providerId}:{$code} — retained last available observation");
+                        $anyFailure = true;
                     }
-                    $customMeta[$code] = ['name' => $entry['name'] ?? $code, 'river' => $entry['river'] ?? '—'];
-                    $customCodes[]     = $code;
                 }
-                $allCodes  = array_unique(array_merge($stations, $customCodes));
-                $extraMeta = array_merge($catalogMeta, $customMeta);
-
-                $service  = app($providerMeta['service']);
-                $data     = $service->fetch($allCodes, $extraMeta);
-
-                if (!empty($data)) {
-                    $cacheKey = \App\Services\River\RiverProviderRegistry::cacheKey($providerId);
-                    Cache::put($cacheKey, $data, now()->addMinutes($this->cacheTTLs['rivers']));
-                    $summary = collect($data)->map(fn ($s, $code) =>
-                        "{$s['name']}: " . ($s['level_cm'] ?? '--') . ' cm'
-                    )->implode(', ');
-                    $this->line("   ✓ Cached {$providerId} river data — {$summary}");
-                    $anySuccess = true;
-                } else {
-                    $this->warn("   No data received from {$providerMeta['name']} (keeping existing cache)");
-                }
-            } catch (\Exception $e) {
-                $this->error("   Error [{$providerId}]: {$e->getMessage()} (keeping existing cache)");
-                Log::error("Poll rivers failed [{$providerId}]", ['error' => $e->getMessage()]);
+            } catch (\Throwable $error) {
+                $anyFailure = true;
+                $this->error("   Error [{$providerId}]: {$error->getMessage()}");
+                Log::error('Poll rivers failed', ['provider' => $providerId, 'error' => $error->getMessage()]);
             }
         }
 
-        return $anySuccess;
+        return $anySuccess && ! $anyFailure;
     }
 }

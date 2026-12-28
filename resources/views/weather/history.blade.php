@@ -115,6 +115,32 @@
         @endif
     </div>
 
+    @if($riverHistoryEnabled ?? false)
+        <section id="river-history" class="space-y-4" aria-label="{{ __('River Levels & Flow') }}">
+            <h2 class="text-xl font-semibold">🏞 {{ __('River Levels & Flow') }}</h2>
+            <p class="text-sm text-ui-muted">{{ __('Archived observations for the selected month. Forecasts are excluded; level references are kept separate.') }}</p>
+            @forelse($riverHistoryPanels as $panel)
+                <section data-river-chart class="bg-weather-card rounded-2xl p-5 border border-ui-line/10" aria-label="{{ $panel['name'] }}">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                        <div>
+                            <h3 class="font-semibold">{{ $panel['name'] }}</h3>
+                            <p class="text-xs text-ui-subtle">{{ $panel['id'] }} · {{ $panel['measurementLabel'] }} · {{ __('Level reference') }}: {{ $panel['chart']['datum'] }}</p>
+                        </div>
+                        <a href="{{ route('water.rivers.export', $panel['parameters']) }}" class="text-sm text-data-blue-400 underline">{{ __('Download CSV') }}</a>
+                        <a href="{{ route('water.rivers.history', $panel['parameters']) }}" class="text-sm text-data-blue-400 underline">{{ __('Custom date range') }}</a>
+                    </div>
+                    <div data-river-chart-canvas style="min-height:280px" role="img" aria-label="{{ __('Level and flow chart') }} — {{ $panel['name'] }}"></div>
+                    <p data-river-chart-status role="status" class="text-sm text-ui-muted"></p>
+                    <p class="text-xs text-ui-subtle">{{ __('Times shown in') }} {{ \App\Models\Setting::timezone() }}</p>
+                    <noscript><p>{{ __('Enable JavaScript to view the chart.') }}</p></noscript>
+                    <script type="application/json" class="river-chart-data">@json($panel['chart'])</script>
+                </section>
+            @empty
+                <p class="text-ui-muted">{{ __('No stored river observations for the selected month and gauges.') }}</p>
+            @endforelse
+        </section>
+    @endif
+
     <!-- Daily Data Table -->
     <div class="bg-weather-card rounded-2xl border border-ui-line/10 overflow-hidden">
         <div class="overflow-x-auto">
@@ -246,5 +272,8 @@
 
 @push('scripts')
     @vite('resources/js/pages/history-charts.js')
+    @if($riverHistoryEnabled ?? false)
+        @vite('resources/js/pages/river-charts.js')
+    @endif
 @endpush
 @endsection

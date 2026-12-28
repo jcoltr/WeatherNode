@@ -1,0 +1,57 @@
+# Isolated validation only. Use with -p weathernode-river-test.
+# No production volumes, container names, ports or credentials are reused.
+x-river-test-env: &river-test-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: "http://localhost:8098"
+  APP_KEY: ""
+  DB_CONNECTION: sqlite
+  DB_DATABASE: /var/lib/weathernode-test/database.sqlite
+  CACHE_STORE: file
+  SESSION_DRIVER: file
+  SESSION_SECURE_COOKIE: "false"
+  CONTAINERIZED: "true"
+  DOCKER_AUTO_MIGRATE: "true"
+  DOCKER_AUTO_SEED: "true"
+  DOCKER_RUN_SCHEDULER: "false"
+  RIVER_SMOKE_TEST: "1"
+
+services:
+  app:
+    image: weathernode-local:river-complete
+    build:
+      context: .
+      dockerfile: Dockerfile
+    pull_policy: never
+    environment: *river-test-env
+    ports:
+      - "127.0.0.1:8098:80"
+    volumes:
+      - river_storage:/var/www/html/storage
+      - river_cache:/var/www/html/bootstrap/cache
+      - river_db:/var/lib/weathernode-test
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/login') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  scheduler:
+    image: weathernode-local:river-complete
+    pull_policy: never
+    user: www-data
+    environment: *river-test-env
+    volumes:
+      - river_storage:/var/www/html/storage
+      - river_cache:/var/www/html/bootstrap/cache
+      - river_db:/var/lib/weathernode-test
+    depends_on:
+      app:
+        condition: service_healthy
+    entrypoint: ["php", "/var/www/html/artisan"]
+    command: ["schedule:work", "--no-interaction"]
+
+volumes:
+  river_storage:
+  river_cache:
+  river_db:

@@ -16,7 +16,7 @@
     <!-- Header -->
     <div class="mb-8">
         <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ __('History Charts') }}</h1>
-        <p class="mt-1 text-gray-500 dark:text-gray-400">{{ __('Choose which charts appear on the daily history page. Sensor charts only appear when your station has the corresponding sensor connected.') }}</p>
+        <p class="mt-1 text-gray-500 dark:text-gray-400">{{ __('Choose which charts appear on history pages. Sensor charts depend on connected sensors; river charts use archived gauge observations on the monthly History page.') }}</p>
     </div>
 
     @if(session('success'))
@@ -28,6 +28,10 @@
                 <p class="text-green-800 dark:text-green-200">{{ session('success') }}</p>
             </div>
         </div>
+    @endif
+
+    @if($errors->any())
+        <div role="alert" class="mb-4 text-red-600 dark:text-red-400">{{ $errors->first() }}</div>
     @endif
 
     <form action="{{ route('admin.settings.charts.update') }}" method="POST" id="chartForm">
@@ -146,6 +150,35 @@
                 @endforeach
             </div>
         </div>
+
+        <section class="mb-8">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">{{ __('River gauge charts') }}</h2>
+            @php $chartId = 'rivers'; @endphp
+            <div class="flex items-center gap-3 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+                @include('admin.settings._chart-icon', ['icon' => 'waves', 'chartId' => $chartId])
+                <div class="flex-1">
+                    <h3 class="font-medium text-gray-900 dark:text-white">{{ __($availableCharts['rivers']['label']) }}</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ __($availableCharts['rivers']['description']) }}</p>
+                </div>
+                <button type="button" @click="toggleChart('rivers')" role="switch" :aria-checked="isEnabled('rivers')"
+                        :class="isEnabled('rivers') ? 'bg-violet-600' : 'bg-gray-300 dark:bg-gray-600'"
+                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent">
+                    <span class="sr-only">{{ __('Toggle') }} {{ __('River Levels & Flow') }}</span>
+                    <span :class="isEnabled('rivers') ? 'translate-x-5' : 'translate-x-0'" class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform"></span>
+                </button>
+            </div>
+            <div x-show="isEnabled('rivers')" class="mt-3 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+                <label for="river-chart-gauges" class="block text-sm font-medium text-gray-900 dark:text-white mb-2">{{ __('Gauges to show on History') }}</label>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">{{ __('Leave empty to include all configured gauges. This selection is independent of the dashboard widget.') }}</p>
+                <input type="hidden" name="river_chart_gauges_submitted" value="1">
+                <select id="river-chart-gauges" name="river_gauges[]" multiple class="w-full rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600">
+                    @foreach($riverChartGauges as $id => $station)
+                        <option value="{{ $id }}" @selected(in_array($id, $selectedRiverChartGauges, true))>{{ $station['name'] }} ({{ $id }})</option>
+                    @endforeach
+                </select>
+                <a href="{{ route('admin.settings.group', 'rivers') }}" class="inline-block mt-2 text-sm text-blue-500 underline">{{ __('Configure river gauges') }}</a>
+            </div>
+        </section>
 
         <!-- Hidden inputs for form submission -->
         <template x-for="chartId in enabledCharts" :key="'input-' + chartId">
