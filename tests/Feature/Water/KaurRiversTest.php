@@ -70,7 +70,7 @@ XML;
     {
         $this->fakeKaur();
 
-        $this->get(route('water.rivers'))
+        $this->get(route('water.rivers', ['units' => 'metric']))
             ->assertOk()
             ->assertSee('Keila jõgi')
             ->assertSee('Vääna jõgi')
@@ -174,14 +174,14 @@ XML;
             ->assertSee('[&quot;ee41157&quot;,&quot;ee41103&quot;,&quot;ee41107&quot;]', false);
     }
 
-    public function test_only_rijkswaterstaat_takes_custom_station_codes(): void
+    public function test_rijkswaterstaat_and_noaa_take_custom_station_codes(): void
     {
         $this->fakeKaur();
         $admin = User::factory()->create(['is_admin' => true]);
 
         $page = $this->actingAs($admin)->get(route('admin.settings.group', 'rivers'))->assertOk()->getContent();
 
-        $this->assertSame(1, substr_count($page, 'Custom station codes'));
+        $this->assertSame(2, substr_count($page, 'Custom station codes'));
         $this->assertStringContainsString('stations from KAUR catalog', $page);
     }
 

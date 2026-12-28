@@ -1,0 +1,16 @@
+{
+    "lid": "CPHT1",
+    "name": "Toccoa River (GA) / Ocoee River (TN) at Copperhill",
+    "latitude": 34.991388888889,
+    "longitude": -84.376666666667,
+    "flood": {
+        "stageUnits": "ft",
+        "flowUnits": "cfs",
+        "categories": {
+            "action": {"stage": 6, "flow": -9999},
+            "minor": {"stage": 8, "flow": -9999},
+            "moderate": {"stage": 12, "flow": -9999},
+            "major": {"stage": 14, "flow": -9999}
+        }
+    }
+}

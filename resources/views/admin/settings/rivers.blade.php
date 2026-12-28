@@ -63,7 +63,7 @@
 
 {{-- Alpine.js factory: one instance per provider card --}}
 <script>
-function createRiverProviderState(catalogElementId, initialEnabled, initialStations, initialCustom) {
+function createRiverProviderState(catalogElementId, initialEnabled, initialStations, initialCustom, uppercaseCodes = false) {
     return {
         enabled:        initialEnabled,
         selectedCodes:  [...initialStations],
@@ -109,7 +109,7 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
         getStationMeta(code)   { return this.allStations[code] || { name: code, river: '—' }; },
 
         addCustom() {
-            const code = this.newCode.trim().toLowerCase();
+            const code = uppercaseCodes ? this.newCode.trim().toUpperCase() : this.newCode.trim().toLowerCase();
             if (!code || this.customStations.find(s => s.code === code)) return;
             this.customStations.push({ code, name: this.newName.trim() || code, river: this.newRiver.trim() || '—' });
             this.newCode = ''; this.newName = ''; this.newRiver = '';
@@ -150,6 +150,14 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
         </div>
     @endif
 
+    @if($errors->any())
+        <div role="alert" class="rounded-lg border border-red-700/50 bg-red-900/30 px-4 py-3 text-red-200">
+            @foreach($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('admin.settings.update', 'rivers') }}">
         @csrf
 
@@ -161,7 +169,8 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
                 '{{ isset($providerMeta['catalog_service']) ? 'catalog-' . $providerId : '' }}',
                 {{ json_encode($ps['enabled']) }},
                 {{ json_encode($ps['stations']) }},
-                {{ json_encode($ps['customStations']) }}
+                {{ json_encode($ps['customStations']) }},
+                {{ json_encode($providerMeta['custom_station_uppercase'] ?? false) }}
              )"
              class="bg-gray-800/50 rounded-2xl border border-white/10 overflow-hidden mb-6
                     transition-all duration-200"
@@ -358,11 +367,17 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
             <div x-show="enabled" x-cloak class="border-t border-white/5 p-5">
                 <h3 class="font-medium text-white text-sm mb-1">{{ __('Custom station codes') }}</h3>
                 <p class="text-xs text-gray-400 mb-4">
+                    @if($providerId === 'noaa')
+                    {{ __('Add up to 20 NOAA gauge IDs. Names are retrieved automatically; display name and river overrides are optional.') }}
+                    <a href="https://water.noaa.gov" target="_blank" rel="noopener" class="text-emerald-400 hover:text-emerald-300 underline">water.noaa.gov</a>.
+                    {{ __('For example, use CPHT1 for the Toccoa / Ocoee River at Copperhill.') }}
+                    @else
                     {{ __('Add any station not found in the catalog. Find codes at') }}
                     <a href="https://waterinfo.rws.nl" target="_blank" rel="noopener"
                        class="text-emerald-400 hover:text-emerald-300 underline">waterinfo.rws.nl</a>.
                     {{ __('Use lowercase dot-notation, e.g.') }}
                     <code class="font-mono text-xs text-gray-300">zwolle.ijssel</code>.
+                    @endif
                 </p>
 
                 <div class="space-y-2 mb-4" x-show="customStations.length > 0">
@@ -389,7 +404,7 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs text-gray-500 mb-1">{{ __('Station code') }} <span class="text-red-400">*</span></label>
-                        <input x-model="newCode" type="text" placeholder="e.g. zwolle.ijssel"
+                        <input x-model="newCode" type="text" placeholder="{{ $providerMeta['custom_station_example'] ?? 'e.g. zwolle.ijssel' }}"
                                @keydown.enter.prevent="addCustom()"
                                class="w-full px-3 py-2 bg-gray-900/60 border border-white/10 rounded-lg text-sm text-white
                                       placeholder-gray-600 font-mono focus:outline-none focus:border-emerald-500/50">
@@ -456,10 +471,10 @@ function createRiverProviderState(catalogElementId, initialEnabled, initialStati
             <div>
                 <p class="font-medium text-blue-100 mb-1">{{ __('About river levels') }}</p>
                 <p class="text-blue-300">
-                    {{ __('River levels are real-time gauge measurements in centimetres above NAP (Dutch sea level datum). Data is polled every 15 minutes and cached for 45 minutes. No forecast data is available — river levels are measured, not predicted.') }}
+                    {{ __('River levels are gauge measurements relative to the datum shown on each card. Data is polled every 15 minutes and cached for 45 minutes. NOAA can also supply official forecasts; availability varies by gauge and conditions.') }}
                 </p>
                 <p class="mt-2 text-blue-300">
-                    {{ __('Not all catalog stations report water level (WATHTE) data. Stations that return no data will show "-- cm" on the Water page.') }}
+                    {{ __('Not all gauges report stage or flow. Missing measurements are shown as unavailable. Gauge stage is not river depth or elevation above sea level.') }}
                 </p>
                 <p class="mt-2 text-blue-300">
                     {{ __('When multiple providers are enabled their data is merged on the Rivers tab — each provider\'s stations appear as separate cards.') }}

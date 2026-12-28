@@ -58,6 +58,23 @@ namespace App\Services\River;
 class RiverProviderRegistry
 {
     public const PROVIDERS = [
+        'noaa' => [
+            'id' => 'noaa',
+            'name' => 'NOAA National Water Prediction Service',
+            'short' => 'NOAA NWPS',
+            'flag' => '🇺🇸',
+            'country' => 'United States',
+            'description' => 'River gauge stage, flow and flood categories from NOAA/NWS. Add one or more five-character gauge IDs, such as CPHT1.',
+            'api_key_required' => false,
+            'service' => NoaaRiverService::class,
+            'station_search' => false,
+            'custom_stations' => true,
+            'custom_station_url' => 'https://water.noaa.gov',
+            'custom_station_example' => 'CPHT1',
+            'custom_station_uppercase' => true,
+            'status' => 'active',
+            'source_url' => 'https://water.noaa.gov',
+        ],
         'rws' => [
             'id'               => 'rws',
             'name'             => 'Rijkswaterstaat',

@@ -1,0 +1,36 @@
+{
+    "lid": "BRDG1",
+    "name": "Toccoa River at Blue Ridge Dam",
+    "datums": {
+        "vertical": {
+            "value": []
+        },
+        "horizontal": {
+            "value": []
+        },
+        "notes": {
+            "value": []
+        }
+    },
+    "flood": {
+        "stageUnits": "ft",
+        "categories": {
+            "major": {
+                "stage": -9999,
+                "flow": -9999
+            },
+            "moderate": {
+                "stage": -9999,
+                "flow": -9999
+            },
+            "minor": {
+                "stage": -9999,
+                "flow": -9999
+            },
+            "action": {
+                "stage": 1686,
+                "flow": -9999
+            }
+        }
+    }
+}

@@ -3252,7 +3252,39 @@ class SettingsController extends Controller
      */
     private function updateRiversSettings(Request $request): void
     {
+        $request->validate([
+            'providers' => 'sometimes|array',
+            'providers.noaa' => 'sometimes|array',
+            'providers.noaa.stations_json' => 'sometimes|string|json',
+            'providers.noaa.custom_json' => 'sometimes|string|json',
+        ]);
         $allProviderData = $request->input('providers', []);
+
+        // Validate NOAA IDs before writing any provider settings. Existing
+        // providers retain their own station-code formats.
+        $noaa = $allProviderData['noaa'] ?? [];
+        $noaaStations = json_decode($noaa['stations_json'] ?? '[]', true);
+        $noaaCustom = json_decode($noaa['custom_json'] ?? '[]', true);
+        if (! is_array($noaaStations) || ! is_array($noaaCustom)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['providers.noaa' => 'Invalid NOAA gauge list.']);
+        }
+        $noaaCodes = $noaaStations;
+        foreach ($noaaCustom as $entry) {
+            $noaaCodes[] = is_array($entry) ? ($entry['code'] ?? null) : null;
+            foreach (['name', 'river'] as $field) {
+                if (is_array($entry) && isset($entry[$field]) && ! is_string($entry[$field])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['providers.noaa' => 'NOAA display names must be text.']);
+                }
+            }
+        }
+        if (count($noaaCodes) > 20) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['providers.noaa' => 'Select at most 20 NOAA gauges.']);
+        }
+        foreach ($noaaCodes as $code) {
+            if (! is_string($code) || \App\Services\River\NoaaRiverService::normalizeCode($code) === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['providers.noaa' => 'NOAA gauge IDs must contain five letters or digits, for example CPHT1.']);
+            }
+        }
 
         foreach (\App\Services\River\RiverProviderRegistry::active() as $providerId => $providerMeta) {
             $data = $allProviderData[$providerId] ?? [];
@@ -3269,6 +3301,9 @@ class SettingsController extends Controller
                 (array) $stations,
                 fn ($v) => is_string($v) && !is_numeric($v) && $v !== ''
             ));
+            if ($providerId === 'noaa') {
+                $stations = array_values(array_unique(array_map(\App\Services\River\NoaaRiverService::normalizeCode(...), $stations)));
+            }
             Setting::setValue("rivers.{$providerId}.stations", json_encode($stations), 'string', 'rivers');
 
             // Custom stations — sent as a JSON string from the single hidden input
@@ -3276,7 +3311,9 @@ class SettingsController extends Controller
             $rawCustom  = json_decode($customJson, true) ?? [];
             $custom     = [];
             foreach ($rawCustom as $entry) {
-                $code = strtolower(trim($entry['code'] ?? ''));
+                $code = $providerId === 'noaa'
+                    ? \App\Services\River\NoaaRiverService::normalizeCode($entry['code'] ?? '')
+                    : strtolower(trim($entry['code'] ?? ''));
                 if (!$code) {
                     continue;
                 }

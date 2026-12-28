@@ -1,0 +1,26 @@
+{
+    "observed": {
+        "pedts": "HGIRG",
+        "timeZone": "EST5EDT",
+        "primaryName": "Stage",
+        "primaryUnits": "ft",
+        "secondaryName": "Flow",
+        "secondaryUnits": "kcfs",
+        "data": [
+            {"validTime": "2026-12-27T19:45:00Z", "generatedTime": "2026-12-27T20:39:07Z", "primary": 3.95, "secondary": 1.53},
+            {"validTime": "2026-12-27T20:00:00Z", "generatedTime": "2026-12-27T20:39:07Z", "primary": 3.85, "secondary": 1.41},
+            {"validTime": "2026-12-27T20:15:00Z", "generatedTime": "2026-12-27T20:39:07Z", "primary": 3.75, "secondary": 1.30},
+            {"validTime": "2026-12-27T20:30:00Z", "generatedTime": "2026-12-27T20:39:07Z", "primary": 3.64, "secondary": 1.16}
+        ]
+    },
+    "forecast": {
+        "pedts": "HGIFF",
+        "issuedTime": "2026-12-07T04:33:00Z",
+        "timeZone": "EST5EDT",
+        "primaryName": "Stage",
+        "primaryUnits": "ft",
+        "secondaryName": "Flow",
+        "secondaryUnits": "kcfs",
+        "data": []
+    }
+}

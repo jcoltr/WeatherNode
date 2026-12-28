@@ -1,0 +1,62 @@
+{
+    "observed": {
+        "pedts": "HPIRZ",
+        "issuedTime": "2026-12-27T23:00:00Z",
+        "wfo": "MRX",
+        "timeZone": "EST5EDT",
+        "primaryName": "Pool",
+        "primaryUnits": "ft",
+        "secondaryName": "Flow",
+        "secondaryUnits": "kcfs",
+        "data": [
+            {
+                "validTime": "2026-12-27T21:00:00Z",
+                "generatedTime": "2026-12-27T21:24:11Z",
+                "primary": 1430.4,
+                "secondary": -999
+            },
+            {
+                "validTime": "2026-12-27T22:00:00Z",
+                "generatedTime": "2026-12-27T22:24:12Z",
+                "primary": 1430.64,
+                "secondary": -999
+            },
+            {
+                "validTime": "2026-12-27T23:00:00Z",
+                "generatedTime": "2026-12-27T23:24:10Z",
+                "primary": 1430.75,
+                "secondary": -999
+            }
+        ]
+    },
+    "forecast": {
+        "pedts": "HPIFF",
+        "issuedTime": "2026-12-27T17:17:00Z",
+        "wfo": "MRX",
+        "timeZone": "EST5EDT",
+        "primaryName": "Pool",
+        "primaryUnits": "ft",
+        "secondaryName": "Flow",
+        "secondaryUnits": "kcfs",
+        "data": [
+            {
+                "validTime": "2026-12-30T06:00:00Z",
+                "generatedTime": "2026-12-27T17:24:12Z",
+                "primary": 1432.63,
+                "secondary": -999
+            },
+            {
+                "validTime": "2026-12-30T12:00:00Z",
+                "generatedTime": "2026-12-27T17:24:12Z",
+                "primary": 1432.64,
+                "secondary": -999
+            },
+            {
+                "validTime": "2026-12-30T18:00:00Z",
+                "generatedTime": "2026-12-27T17:24:12Z",
+                "primary": 1432.13,
+                "secondary": -999
+            }
+        ]
+    }
+}

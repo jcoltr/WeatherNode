@@ -16,6 +16,7 @@ export default defineConfig({
                 'resources/js/pages/fire-weather-charts.js',
                 'resources/js/pages/pollen-charts.js',
                 'resources/js/pages/tide-charts.js',
+                'resources/js/pages/river-charts.js',
                 'resources/js/pages/wave-charts.js',
             ],
             refresh: true,

@@ -66,6 +66,7 @@ setup for your situation (VPS, shared hosting, or Docker), then follow [DEPLOYME
 - User guide, [USER_GUIDE.md](USER_GUIDE.md). Use this if you visit the site.
 - WeeWX guide, [docs/WEEWX.md](docs/WEEWX.md). Use this to connect a station WeatherNode does not support directly.
 - Netatmo guide, [docs/NETATMO.md](docs/NETATMO.md). Use this to read your own Netatmo station or a public favorite.
+- NOAA river gauges, [docs/noaa-rivers.md](docs/noaa-rivers.md). Configure US river stage, flow and flood categories for one or more gauges.
 - **Hosting guide (start here to choose a setup), [HOSTING.md](HOSTING.md)**
 - Deployment guide (step-by-step install), [DEPLOYMENT.md](DEPLOYMENT.md)
 - Shared hosting quickstart (no server npm), [SHARED_HOSTING_QUICKSTART.md](SHARED_HOSTING_QUICKSTART.md)
