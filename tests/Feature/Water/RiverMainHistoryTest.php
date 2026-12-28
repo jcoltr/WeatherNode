@@ -32,6 +32,7 @@ class RiverMainHistoryTest extends TestCase
         app(RiverHistoryService::class)->ingest('noaa', [$code => array_replace([
             'name' => $pool ? 'Blue Ridge' : 'Copperhill', 'river' => 'Toccoa',
             'level_kind' => $pool ? 'pool' : 'stage', 'datum' => $pool ? 'NOAA reference (datum unspecified)' : 'gauge zero',
+            'flood_thresholds_cm' => ['minor' => 243.84],
             'series' => [['timestamp' => '2026-12-27T12:00:00Z', 'value' => $pool ? 1669.31 * 30.48 : 91.44, 'flow_cms' => $pool ? null : 28.316846592]],
             'forecast_series' => [['timestamp_unix' => now()->addDay()->getTimestampMs(), 'value' => 999]],
         ], $changes)]);
@@ -51,6 +52,7 @@ class RiverMainHistoryTest extends TestCase
         $this->assertEqualsWithDelta(1000, $stage['series'][1]['data'][0]['y'], 0.00001);
         $this->assertEqualsWithDelta(1669.31, $pool['series'][0]['data'][0]['y'], 0.00001);
         $this->assertFalse($stage['hasForecast']);
+        $this->assertEqualsWithDelta(8, $stage['floodThresholds'][0]['value'], 0.00001);
         $this->assertCount(1, $pool['series']);
         Http::assertNothingSent();
     }
@@ -136,7 +138,10 @@ class RiverMainHistoryTest extends TestCase
         foreach ($panels as $panel) {
             $heights = array_filter($panel['chart']['series'][0]['data'], fn ($point) => $point['y'] !== null);
             $this->assertCount(1, $heights);
+            $this->assertCount(str_ends_with($panel['parameters']['reference'], 'revised gauge zero') ? 1 : 0, $panel['chart']['floodThresholds']);
         }
+        $this->get(route('water.rivers.history', ['gauge' => 'noaa:CPHT1', 'from' => '2026-12-01', 'to' => '2026-12-31', 'reference' => 'stage|gauge zero']))
+            ->assertOk()->assertViewHas('chart', fn ($chart) => $chart['floodThresholds'] === []);
     }
 
     public function test_disabled_water_feature_and_invalid_month_are_handled(): void

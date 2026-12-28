@@ -55,6 +55,9 @@
                         $riverStatusDot = $riverStale || $riverCategory === 'unknown' ? 'bg-gray-400' : (in_array($riverCategory, ['minor', 'moderate', 'major']) ? 'bg-orange-400' : ($riverCategory === 'action' ? 'bg-yellow-400' : 'bg-emerald-400'));
                     }
                     $riverChart = app(\App\Services\River\RiverChartData::class)->make($station, $isImperial, $nowMs);
+                    $flowTrend = app(\App\Services\River\RiverChartData::class)->flowTrend($station, $nowMs);
+                    $flowTrendIcon = match($flowTrend) { 'rising' => '↑', 'falling' => '↓', 'steady' => '→', default => '' };
+                    $flowTrendClass = match($flowTrend) { 'rising' => 'text-data-orange-400', 'falling' => 'text-data-blue-400', default => 'text-ui-muted' };
                 @endphp
                 <div class="bg-emerald-900/20 rounded-2xl p-5 border border-emerald-800/30">
                     <div class="flex items-center justify-between mb-3">
@@ -66,57 +69,40 @@
                         </div>
                         <span class="text-2xl">🏞</span>
                     </div>
-                    @if($isNoaaRiver)
-                        <div class="text-xs text-ui-muted mb-1">{{ match($station['level_kind'] ?? 'stage') { 'pool' => __('Pool elevation'), 'stage' => __('River stage'), default => __('Water level') } }}</div>
-                    @endif
-                    <div class="flex items-end gap-1">
-                        <span class="text-3xl font-bold text-ui-fg">
-                            {{ $riverLevel !== null ? number_format($toUnit($riverLevel), $levelDecimals) : '--' }}
-                        </span>
-                        <span class="text-ui-muted mb-1 text-sm">{{ $unitLabel }} {{ __($station['datum'] ?? 'NAP') }}</span>
-                    </div>
-                    <div class="mt-2 flex items-center justify-between">
-                        <div class="text-sm {{ $riverTrendClass }} font-medium">
-                            {{ $riverTrendIcon }}
-                            {{ match($riverTrend) {
-                                'rising'  => __('Rising'),
-                                'falling' => __('Falling'),
-                                'unknown' => __('Trend unavailable'),
-                                default   => __('Steady'),
-                            } }}
+                    <div class="grid grid-cols-2 gap-4 items-start">
+                        <div data-river-level-metric>
+                            <div class="text-xs text-ui-muted mb-1">{{ match($station['level_kind'] ?? 'stage') { 'pool' => __('Pool elevation'), 'stage' => __('River stage'), default => __('Water level') } }}</div>
+                            <div class="flex flex-wrap items-baseline gap-1">
+                                <span class="text-3xl font-bold text-ui-fg">{{ $riverLevel !== null ? number_format($toUnit($riverLevel), $levelDecimals) : '--' }}</span>
+                                <span class="text-ui-muted text-sm">{{ $unitLabel }}</span>
+                            </div>
+                            <div class="mt-2 text-sm {{ $riverTrendClass }} font-medium">
+                                {{ $riverTrendIcon }}
+                                {{ match($riverTrend) { 'rising' => __('Rising'), 'falling' => __('Falling'), 'unknown' => __('Trend unavailable'), default => __('Steady') } }}
+                            </div>
                         </div>
+                        @if($isNoaaRiver || ($station['flow_cms'] ?? null) !== null)
+                            <div data-river-flow-metric class="text-right">
+                                <div class="text-xs text-ui-muted mb-1">{{ __('Flow') }}</div>
+                                <div class="flex flex-wrap justify-end items-baseline gap-1">
+                                    <span class="text-3xl font-bold text-ui-fg">{{ ($station['flow_cms'] ?? null) !== null ? number_format($isImperial ? $station['flow_cms'] / 0.028316846592 : $station['flow_cms'], $isImperial ? 0 : 2) : '--' }}</span>
+                                    <span class="text-ui-muted text-sm">{{ $isImperial ? 'cfs' : 'm³/s' }}</span>
+                                </div>
+                                <div data-river-flow-trend class="mt-2 text-sm {{ $flowTrendClass }} font-medium">{{ $flowTrendIcon }} {{ match($flowTrend) { 'rising' => __('Rising'), 'falling' => __('Falling'), 'steady' => __('Steady'), default => '-' } }}</div>
+                            </div>
+                        @endif
+                    </div>
+                    <div class="mt-2 flex items-center justify-between gap-2">
+                        <span class="text-xs text-ui-subtle">{{ __('Level reference') }}: {{ __($station['datum'] ?? 'NAP') }}</span>
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium {{ $riverStatusBadge }}">
                             <span class="w-1.5 h-1.5 rounded-full {{ $riverStatusDot }}"></span>
                             {{ $riverStatusLabel }}
                         </span>
                     </div>
-                    @if($isNoaaRiver)
-                        <div class="mt-2 text-sm text-ui-secondary">
-                            {{ __('Flow') }}:
-                            {{ ($station['flow_cms'] ?? null) !== null ? number_format($isImperial ? $station['flow_cms'] / 0.028316846592 : $station['flow_cms'], $isImperial ? 0 : 2) : '--' }}
-                            {{ $isImperial ? 'cfs' : 'm³/s' }}
-                        </div>
-                        <div class="mt-2 text-xs text-ui-subtle space-y-1">
-                            @foreach(['action' => ($station['level_kind'] ?? 'stage') === 'pool' ? __('Action level') : __('Action stage'), 'minor' => __('Minor flooding'), 'moderate' => __('Moderate flooding'), 'major' => __('Major flooding')] as $category => $label)
-                                @if(($station['flood_thresholds_cm'][$category] ?? null) !== null)
-                                    <div>{{ $label }}: {{ number_format($toUnit($station['flood_thresholds_cm'][$category]), $levelDecimals) }} {{ $unitLabel }}</div>
-                                @endif
-                            @endforeach
-                        </div>
-                        @if(!empty($station['fetch_failed']))
-                            <p class="mt-2 text-xs text-data-orange-400">{{ __('Refresh failed; showing the last available observation, if any.') }}</p>
-                        @endif
-                        <a href="{{ $station['source_url'] }}" target="_blank" rel="noopener" class="inline-block mt-3 text-sm text-data-blue-400 underline">
-                            {{ __('View observations and official forecasts at NOAA') }} · {{ $station['station_code'] }}
-                        </a>
-                    @endif
                     @if(($station['water_temp_c'] ?? null) !== null)
                         <div class="mt-2 text-sm text-ui-secondary">
                             {{ __('Water temperature') }}: {{ number_format($toSstUnit($station['water_temp_c']), $sstDecimals) }} {{ $sstUnit }}
                         </div>
-                    @endif
-                    @if($riverUpdatedAt)
-                        <div class="mt-2 text-xs text-ui-subtle">{{ __('Updated') }} {{ $riverUpdatedAt }}</div>
                     @endif
                     @if(!empty($riverChart['series']))
                         <section data-river-chart data-gauge-key="{{ $code }}" class="mt-4 pt-4 border-t border-ui-line/10 min-w-0" aria-label="{{ __('Level and flow chart') }} — {{ $station['name'] }}">
@@ -165,6 +151,17 @@
                     @else
                         <p class="mt-4 text-xs text-ui-muted">{{ __('No chart data available.') }}</p>
                     @endif
+                    <div data-river-footer class="mt-3 space-y-2">
+                        @if($isNoaaRiver && !empty($station['fetch_failed']))
+                            <p class="text-xs text-data-orange-400">{{ __('Refresh failed; showing the last available observation, if any.') }}</p>
+                        @endif
+                        @if($isNoaaRiver)
+                            <a href="{{ $station['source_url'] }}" target="_blank" rel="noopener" class="inline-block text-sm text-data-blue-400 underline">{{ __('View observations and official forecasts at NOAA') }} · {{ $station['station_code'] }}</a>
+                        @endif
+                        @if($riverUpdatedAt)
+                            <div class="text-xs text-ui-subtle">{{ __('Updated') }} {{ $riverUpdatedAt }}</div>
+                        @endif
+                    </div>
                 </div>
             @endforeach
         </div>

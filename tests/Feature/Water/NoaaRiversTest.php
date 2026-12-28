@@ -107,7 +107,7 @@ class NoaaRiversTest extends TestCase
             Setting::setValue('rivers.noaa.custom_stations', json_encode([['code' => $code]]), 'string', 'rivers');
             Cache::put('rivers_noaa', [$code => $station], now()->addMinutes(45));
             $this->get(route('water.rivers', ['units' => 'imperial']))->assertOk()
-                ->assertSee('Pool elevation')->assertSee(number_format($feet, 2))->assertSee('ft NOAA reference (datum unspecified)')
+                ->assertSee('Pool elevation')->assertSee(number_format($feet, 2))->assertSee('NOAA reference (datum unspecified)')
                 ->assertDontSee('ft gauge zero')->assertSee($code === 'BRDG1' ? 'Below action level' : 'Flood category unavailable');
         }
     }
@@ -288,8 +288,9 @@ class NoaaRiversTest extends TestCase
         $this->fakeNoaa();
         $this->enable();
         $this->get(route('water.rivers', ['units' => 'imperial']))
-            ->assertOk()->assertSee('3.64')->assertSee('ft gauge zero')->assertSee('1,160')->assertSee('cfs')
-            ->assertSee('8.00 ft')->assertSee('Below flood stage')->assertSee('CPHT1')
+            ->assertOk()->assertSee('3.64')->assertSee('gauge zero')->assertSee('1,160')->assertSee('cfs')
+            ->assertDontSee('Minor flooding:')->assertSee('Below flood stage')->assertSee('CPHT1')
+            ->assertSeeInOrder(['data-river-level-metric', 'data-river-flow-metric', 'data-river-flow-trend', 'data-river-chart-canvas', 'data-river-footer', 'View observations and official forecasts at NOAA', 'Updated'], false)
             ->assertSee('https://water.noaa.gov/gauges/CPHT1', false)->assertDontSee('cm NAP');
     }
 
@@ -297,10 +298,11 @@ class NoaaRiversTest extends TestCase
     {
         $this->fakeNoaa();
         $this->enable();
-        $this->get(route('water.rivers', ['units' => 'metric']))->assertOk()->assertSee('111')->assertSee('cm gauge zero')->assertSee('m³/s');
+        $this->get(route('water.rivers', ['units' => 'metric']))->assertOk()->assertSee('111')->assertSee('gauge zero')->assertSee('m³/s');
         Cache::flush();
         $this->fakeNoaa(503);
-        $this->get(route('water.rivers', ['units' => 'metric']))->assertOk()->assertSee('Refresh failed')->assertSee('111');
+        $this->get(route('water.rivers', ['units' => 'metric']))->assertOk()->assertSee('Refresh failed')->assertSee('111')
+            ->assertSeeInOrder(['data-river-chart-canvas', 'data-river-footer', 'Refresh failed'], false);
     }
 
     public function test_each_card_embeds_converted_observation_and_forecast_chart_data(): void

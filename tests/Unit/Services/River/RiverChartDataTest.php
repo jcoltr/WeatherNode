@@ -13,6 +13,30 @@ class RiverChartDataTest extends TestCase
         return Carbon::parse('2026-12-27T23:30:00Z')->getTimestampMs();
     }
 
+    public function test_flow_trends_use_only_recent_observations_and_handle_missing_values(): void
+    {
+        $now = $this->nowMs();
+        $station = ['series' => [['timestamp_unix' => $now - 900_000, 'flow_cms' => 2], ['timestamp_unix' => $now, 'flow_cms' => 3]],
+            'forecast_series' => [['timestamp_unix' => $now + 1000, 'flow_cms' => 0]]];
+        $service = new RiverChartData;
+        $this->assertSame('rising', $service->flowTrend($station, $now));
+        $station['series'][1]['flow_cms'] = 1;
+        $this->assertSame('falling', $service->flowTrend($station, $now));
+        $station['series'][0]['flow_cms'] = 0;
+        $station['series'][1]['flow_cms'] = 0;
+        $this->assertSame('steady', $service->flowTrend($station, $now));
+        foreach ([null, -9999, INF] as $value) {
+            $station['series'][1]['flow_cms'] = $value;
+            $this->assertSame('unknown', $service->flowTrend($station, $now));
+        }
+        $station['series'][1]['flow_cms'] = 1;
+        $this->assertSame('unknown', $service->flowTrend($station, $now + 7_200_001));
+        $station['series'][0]['timestamp_unix'] = $now - 3_600_001;
+        $this->assertSame('unknown', $service->flowTrend($station, $now));
+        $this->assertSame('unknown', $service->flowTrend($station, $now - 1000));
+        $this->assertSame('unknown', $service->flowTrend([], $now));
+    }
+
     public function test_level_and_flow_are_converted_without_changing_the_pool_reference(): void
     {
         $data = (new RiverChartData)->make([
@@ -80,5 +104,20 @@ class RiverChartDataTest extends TestCase
         $empty = (new RiverChartData)->make([], false, $this->nowMs());
         $this->assertSame([], $empty['series']);
         $this->assertFalse($empty['hasForecast']);
+    }
+
+    public function test_flood_thresholds_use_display_units_and_ignore_missing_or_sentinel_values(): void
+    {
+        $station = ['flood_thresholds_cm' => ['action' => 182.88, 'minor' => 243.84, 'moderate' => -9999, 'major' => null]];
+        $imperial = (new RiverChartData)->make($station, true, $this->nowMs());
+        $this->assertSame(['action', 'minor'], array_column($imperial['floodThresholds'], 'category'));
+        $this->assertSame('Minor flood stage', $imperial['floodThresholds'][1]['label']);
+        $this->assertEqualsWithDelta(6, $imperial['floodThresholds'][0]['value'], 0.00001);
+        $this->assertEqualsWithDelta(8, $imperial['floodThresholds'][1]['value'], 0.00001);
+        $metric = (new RiverChartData)->make($station, false, $this->nowMs());
+        $this->assertSame(243.84, $metric['floodThresholds'][1]['value']);
+        $this->assertSame([], (new RiverChartData)->make([], false, $this->nowMs())['floodThresholds']);
+        $station['flood_thresholds_cm'] = ['action' => 0, 'minor' => INF, 'moderate' => 'bad', 'major' => -999];
+        $this->assertSame([0.0], array_column((new RiverChartData)->make($station, false, $this->nowMs())['floodThresholds'], 'value'));
     }
 }

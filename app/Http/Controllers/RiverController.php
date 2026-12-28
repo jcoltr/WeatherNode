@@ -39,6 +39,9 @@ class RiverController extends Controller
             }
             [$kind, $datum] = array_pad(explode('|', $reference, 2), 2, 'unspecified');
             $snapshot = $gauge->snapshot ?? [];
+            if (($snapshot['level_kind'] ?? 'stage') !== $kind || ($snapshot['datum'] ?? '') !== $datum) {
+                unset($snapshot['flood_thresholds_cm']);
+            }
             $snapshot['level_kind'] = $kind;
             $snapshot['datum'] = $datum;
             $gauge->snapshot = $snapshot;

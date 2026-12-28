@@ -1,4 +1,4 @@
-import { riverChartOptions } from '../river-chart-options';
+import { riverChartPanels } from '../river-chart-options';
 
 const controllers = new Map();
 let observer;
@@ -12,23 +12,44 @@ async function renderRiverChart(panel) {
     const controls = [select, forecast].filter(Boolean);
     const timeZone = window.Meteo?.stationTimezone || 'UTC';
     const locale = window.Meteo?.jsLocale || 'en-US';
-    let chart;
+    let charts = [];
+    const destroyCharts = () => { charts.forEach(chart => chart.destroy()); charts = []; };
     controls.forEach(control => control.disabled = true);
-    controllers.set(panel, () => chart?.destroy());
+    controllers.set(panel, destroyCharts);
     try {
         const { default: ApexCharts } = await import('../themed-apexcharts');
         const draw = async () => {
             if (!panel.isConnected) return;
-            if (chart) {
-                chart.destroy();
-                chart = null;
-            }
-            const options = riverChartOptions(raw, { hours: Number(select?.value || 12), forecastHours: forecast?.value ?? 12, timeZone, locale, dark: document.documentElement.classList.contains('dark') });
-            status.textContent = options ? '' : raw.labels.empty;
-            target.hidden = !options;
-            if (options) {
-                chart = new ApexCharts(target, options);
+            destroyCharts();
+            target.replaceChildren();
+            target.classList.add('space-y-5');
+            const panels = riverChartPanels(raw, { hours: Number(select?.value || 12), forecastHours: forecast?.value ?? 12, timeZone, locale, dark: document.documentElement.classList.contains('dark') });
+            status.textContent = panels.length ? '' : raw.labels.empty;
+            target.hidden = !panels.length;
+            for (const graph of panels) {
+                const section = document.createElement('section');
+                section.dataset.riverQuantity = graph.kind;
+                const heading = document.createElement('h4');
+                heading.className = 'text-sm font-medium text-ui-secondary';
+                heading.textContent = graph.title;
+                const canvas = document.createElement('div');
+                section.append(heading, canvas);
+                target.append(section);
+                const chart = new ApexCharts(canvas, graph.options);
+                charts.push(chart);
                 await chart.render();
+                const thresholdLegend = document.createElement('ul');
+                thresholdLegend.className = 'flex flex-wrap justify-center gap-x-4 gap-y-2 pb-3 text-xs text-ui-muted';
+                for (const item of graph.thresholds) {
+                    const entry = document.createElement('li');
+                    entry.className = 'flex items-center gap-2';
+                    const swatch = document.createElement('span');
+                    swatch.style.cssText = `display:inline-block;width:24px;border-top:2px dashed ${item.color}`;
+                    swatch.setAttribute('aria-hidden', 'true');
+                    entry.append(swatch, document.createTextNode(item.text));
+                    thresholdLegend.append(entry);
+                }
+                if (graph.thresholds.length) section.append(thresholdLegend);
             }
         };
         let pending = false;

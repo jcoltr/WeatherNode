@@ -76,7 +76,7 @@ XML;
             ->assertSee('Vääna jõgi')
             ->assertSee('Pirita jõgi')
             ->assertDontSee('Emajõgi')
-            ->assertSee('cm gauge zero')
+            ->assertSee('gauge zero')
             ->assertDontSee('cm NAP')
             ->assertSee('Water temperature');
     }

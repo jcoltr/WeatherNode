@@ -60,6 +60,9 @@ class RiverHistoryPanels
             foreach ($references as $reference) {
                 $context = clone $gauge;
                 $snapshot = $gauge->snapshot ?? [];
+                if (($snapshot['level_kind'] ?? 'stage') !== $reference->level_kind || ($snapshot['datum'] ?? '') !== $reference->datum) {
+                    unset($snapshot['flood_thresholds_cm']);
+                }
                 $snapshot['level_kind'] = $reference->level_kind;
                 $snapshot['datum'] = $reference->datum;
                 $context->snapshot = $snapshot;

@@ -132,6 +132,9 @@
                     <div data-river-chart-canvas style="min-height:280px" role="img" aria-label="{{ __('Level and flow chart') }} — {{ $panel['name'] }}"></div>
                     <p data-river-chart-status role="status" class="text-sm text-ui-muted"></p>
                     <p class="text-xs text-ui-subtle">{{ __('Times shown in') }} {{ \App\Models\Setting::timezone() }}</p>
+                    @if($panel['chart']['floodThresholds'])
+                        <p class="text-xs text-ui-subtle">{{ __('Flood threshold lines use the latest stored NOAA metadata, not historical threshold changes.') }}</p>
+                    @endif
                     <noscript><p>{{ __('Enable JavaScript to view the chart.') }}</p></noscript>
                     <script type="application/json" class="river-chart-data">@json($panel['chart'])</script>
                 </section>

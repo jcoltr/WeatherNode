@@ -50,6 +50,9 @@
             <p class="text-xs text-ui-muted">{{ __('Level reference') }}: {{ $chart['datum'] }} · {{ \App\Models\Setting::timezone() }}</p>
             <div data-river-chart-canvas style="min-height:280px"></div>
             <p data-river-chart-status role="status" class="text-sm text-ui-muted"></p>
+            @if($chart['floodThresholds'])
+                <p class="text-xs text-ui-muted">{{ __('Flood threshold lines use the latest stored NOAA metadata, not historical threshold changes.') }}</p>
+            @endif
             <script type="application/json" class="river-chart-data">@json($chart)</script>
         </section>
     @else
