@@ -35,6 +35,7 @@ bootstrap/cache
 **/*.sqlite3
 
 # Optional / large
+/temp
 storage/app/radar-tiles
 storage/app/.app-key
 ecowitt
